@@ -396,7 +396,7 @@ body.pdragging [data-drop],body.pdragging #pitch{outline:2px dashed rgba(224,168
 .trait-icon { display: inline-block; object-fit: contain; vertical-align: middle; }
 .pitch-traits { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
 .cir:has(.nb) .pitch-traits { bottom: calc(100% + 9px); }
-.pitch-traits .trait-icon { width: 16px; height: 16px; }
+.pitch-traits .trait-icon { width: 20px; height: 20px; }
 .layout.lineup-overview { display: block; }
 .lineup-overview [hidden] { display: none; }
 .all-pitches { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min(235px, calc((100% - 8px) / 2)), 1fr); gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; }
@@ -411,7 +411,7 @@ body.pdragging [data-drop],body.pdragging #pitch{outline:2px dashed rgba(224,168
   .team-formation .nm { font-size: 10px; padding: 1px 2px; border-bottom-width: 2px; }
   .team-formation .player-name { gap: 1px; }
   .team-formation .slot .tier { width: 12px; height: 10px; font-size: 8px; }
-  .team-formation .trait-icon { width: 12px; height: 12px; }
+  .team-formation .trait-icon { width: 15px; height: 15px; }
   .team-formation .nb { min-width: 14px; height: 14px; font-size: 9px; }
 }
 .squad-tier-toggle[aria-pressed="true"] { color: #216749; border-color: currentColor; }
