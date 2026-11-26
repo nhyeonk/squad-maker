@@ -39,18 +39,21 @@ export function render() {
     app.innerHTML = `<div class="card empty">${S.ready ? "관리자가 로그인하면 기존 선수 명단을 준비해요." : "기록을 불러오는 중…"}</div>`;
     $("#selbar").innerHTML = "";
     if (S.ui.settingsOpen) openSettings();
-    layoutPitchMarkers(null);
+    layoutPitchMarkers([]);
     return;
   }
   if (S.ui.tab === "lineup") {
+    const scrollLeft = app.querySelector(".all-pitches")?.scrollLeft || 0;
     app.innerHTML = viewLineup();
+    const comparison = app.querySelector(".all-pitches");
+    if (comparison && scrollLeft) comparison.scrollLeft = scrollLeft;
     const search = app.querySelector("[data-lineup-member-search]");
     if (search?.value) filterLineupMembers(search);
   } else if (S.ui.tab === "matches") {
     const m = S.ui.matchId && S.matches[S.ui.matchId];
     app.innerHTML = m ? viewMatch(m) : viewMatchList();
   } else app.innerHTML = viewPlayers();
-  layoutPitchMarkers(app.querySelector("#pitch"));
+  layoutPitchMarkers(app.querySelectorAll(".pitch"));
   $("#selbar").innerHTML = viewSelbar();
   // 로그인·권한이 바뀌면 열려 있는 설정 창도 새로 그려요
   if (S.ui.settingsOpen && !document.activeElement?.closest?.("#modal input")) openSettings();

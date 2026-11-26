@@ -14,10 +14,11 @@ export function pitchMarkerInsets(slot) {
   const cy = ring.top + ring.height / 2;
   const scale = 1.2 * circle.offsetWidth / ring.width;
   const badge = slot.querySelector(".nb")?.getBoundingClientRect();
+  const traits = slot.querySelector(".pitch-traits")?.getBoundingClientRect();
   const name = slot.querySelector(".nm")?.getBoundingClientRect();
-  const left = cx + (Math.min(ring.left, badge?.left ?? ring.left) - cx) * scale;
-  const right = cx + (Math.max(ring.right, badge?.right ?? ring.right) - cx) * scale;
-  const top = cy + (Math.min(ring.top, badge?.top ?? ring.top) - cy) * scale;
+  const left = cx + (Math.min(ring.left, badge?.left ?? ring.left, traits?.left ?? ring.left) - cx) * scale;
+  const right = cx + (Math.max(ring.right, badge?.right ?? ring.right, traits?.right ?? ring.right) - cx) * scale;
+  const top = cy + (Math.min(ring.top, badge?.top ?? ring.top, traits?.top ?? ring.top) - cy) * scale;
   const bottom = cy + (Math.max(ring.bottom, badge?.bottom ?? ring.bottom) - cy) * scale;
   return {
     left: x - Math.min(left, name?.left ?? left) + 2,
@@ -52,7 +53,7 @@ function fitPitchMarkers(pitch) {
     const pad = insets[i];
     // 기본 좌표에는 이름표를 제외한 동그라미의 중심을 맞춰요.
     const offset = slot.hasAttribute("data-moved") ? 0 : pad.circleOffsetY / size.height * 100;
-    positionPitchMarker(slot, { x, y: y + offset }, size, pad, slot.dataset.drag === "0");
+    positionPitchMarker(slot, { x, y: y + offset }, size, pad, slot.hasAttribute("data-goalkeeper"));
   });
 }
 
@@ -60,13 +61,14 @@ const observer = typeof ResizeObserver === "function"
   ? new ResizeObserver((entries) => entries.forEach(({ target }) => fitPitchMarkers(target)))
   : null;
 
-export function layoutPitchMarkers(pitch) {
+export function layoutPitchMarkers(pitches) {
   observer?.disconnect();
-  if (!pitch) return;
-  fitPitchMarkers(pitch);
-  observer?.observe(pitch);
-  const fonts = pitch.ownerDocument.fonts;
+  for (const pitch of pitches) {
+    fitPitchMarkers(pitch);
+    observer?.observe(pitch);
+  }
+  const fonts = pitches[0]?.ownerDocument.fonts;
   if (fonts?.status === "loading") fonts.ready.then(() => {
-    if (pitch.isConnected) fitPitchMarkers(pitch);
+    for (const pitch of pitches) if (pitch.isConnected) fitPitchMarkers(pitch);
   });
 }

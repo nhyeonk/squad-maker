@@ -1,5 +1,6 @@
 // 여러 화면에서 쓰는 작은 조각들
-import { P, pname } from "../state.js";
+import { S, P, pname } from "../state.js";
+import { TRAITS, traitSlots } from "../traits.js";
 import { PREF_DETAIL, roleOfLabel } from "../formations.js";
 import { TIERS, playerTier, showViewTiers } from "../players.js";
 import { esc } from "../utils.js";
@@ -21,6 +22,29 @@ export function tierSelect(p) {
     <option value="" ${current ? "" : "selected"}>미지정</option>
     ${Object.keys(TIERS).map((tier) => `<option value="${tier}" ${tier === current ? "selected" : ""}>${tier} 티어</option>`).join("")}
   </select>`;
+}
+
+function traitIcon(id) {
+  const name = TRAITS.get(id);
+  return `<img class="trait-icon" src="icons/traits/trait_icon_${id}.png" width="20" height="20" alt="${name}" title="${name}" draggable="false">`;
+}
+
+export function pitchTraits(pid) {
+  if (S.isAdmin && S.ui.hideSquadTiers) return "";
+  const icons = traitSlots(P(pid)?.publicTraits).filter(Boolean).map(traitIcon).join("");
+  return icons ? `<span class="pitch-traits">${icons}</span>` : "";
+}
+
+export function traitCells(p, editable) {
+  const slots = traitSlots(p.publicTraits);
+  return slots.map((id, i) => {
+    const icon = id ? traitIcon(id) : "";
+    if (!editable) return `<td>${icon} ${TRAITS.get(id) || "미지정"}</td>`;
+    const options = [...TRAITS].map(([key, name]) =>
+      `<option value="${key}" ${key === id ? "selected" : ""} ${key === slots[1 - i] ? "disabled" : ""}>${name}</option>`).join("");
+    return `<td><div class="trait-picker">${icon}<select class="in" data-chg="ptrait" data-v="${esc(p.id)}" data-slot="${i}" aria-label="${esc(p.name)} 특성 ${i + 1}">
+      <option value="">미지정</option>${options}</select></div></td>`;
+  }).join("");
 }
 
 /** 선수의 첫 번째 선호 포지션 배지 */

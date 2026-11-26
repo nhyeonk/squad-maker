@@ -123,7 +123,8 @@ input.lineup-member-search{font-size:16px}
   .layout.lineup-readonly{grid-template-areas:"pitch" "lists"}
 }
 /* team tabs */
-.teamtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.teamtabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(70px,1fr);overflow-x:auto;gap:6px;margin-bottom:10px}
+.teamtabs [data-act="allteams"]{align-content:center}
 .teamtabs button{min-width:0;padding:8px 6px;border-radius:11px;background:var(--soft);font-weight:800;display:grid;justify-items:center;gap:3px}
 .teamtab-title{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .teamtabs button.on{background:#1d1d1b;color:#fff}
@@ -390,4 +391,27 @@ body.pdragging [data-drop],body.pdragging #pitch{outline:2px dashed rgba(224,168
 .lcard b{font-size:15px}
 
 .squad-tier-toggle { margin: 0 0 10px; min-height: 40px; }
+.trait-picker { display: flex; align-items: center; gap: 4px; }
+.trait-picker select.in { min-width: 9em; min-height: 34px; padding: 5px; font-size: 13px; }
+.trait-icon { display: inline-block; object-fit: contain; vertical-align: middle; }
+.pitch-traits { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); display: flex; gap: 2px; }
+.cir:has(.nb) .pitch-traits { bottom: calc(100% + 9px); }
+.pitch-traits .trait-icon { width: 16px; height: 16px; }
+.layout.lineup-overview { display: block; }
+.lineup-overview [hidden] { display: none; }
+.all-pitches { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min(235px, calc((100% - 8px) / 2)), 1fr); gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; }
+.team-formation { min-width: 0; container-type: inline-size; }
+.team-formation h3 { margin: 3px 0 6px; overflow-wrap: anywhere; }
+.team-formation .pitch { width: 100%; }
+.team-formation .slot { touch-action: auto; cursor: default; }
+.formation-bench { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 8px 0; font-size: 12px; }
+@container (max-width: 290px) {
+  .team-formation .slot { --slot-width: clamp(38px, 22cqw, 58px); gap: 2px; }
+  .team-formation .cir { width: clamp(18px, 11cqw, 30px); height: clamp(18px, 11cqw, 30px); font-size: 9px; }
+  .team-formation .nm { font-size: 10px; padding: 1px 2px; border-bottom-width: 2px; }
+  .team-formation .player-name { gap: 1px; }
+  .team-formation .slot .tier { width: 12px; height: 10px; font-size: 8px; }
+  .team-formation .trait-icon { width: 12px; height: 12px; }
+  .team-formation .nb { min-width: 14px; height: 14px; font-size: 9px; }
+}
 .squad-tier-toggle[aria-pressed="true"] { color: #216749; border-color: currentColor; }

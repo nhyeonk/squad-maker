@@ -25,7 +25,7 @@ export const S = {
   matches: {},
   lineup: null,
   ui: {
-    tab: "lineup", team: 0, sel: null, matchId: null, sort: "goals", period: "all", tierFilter: "all",
+    tab: "lineup", team: 0, allTeams: false, sel: null, matchId: null, sort: "goals", period: "all", tierFilter: "all",
     hideSquadTiers: (() => { try { return localStorage.getItem("squadmaker_hide_tiers") === "1"; } catch { return false; } })(),
     matchYear: null, matchMonth: null,
     badge: (() => { try { return localStorage.getItem("squadmaker_badge") || "none"; } catch { return "none"; } })(),

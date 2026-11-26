@@ -6,11 +6,11 @@ import { TIERS, matchesPlayerName, playerTier, showSquadTiers } from "../players
 import { pitchPosition, PITCH_TOUCHLINE, PITCH_ZONES } from "../pitch-zones.js";
 import { esc } from "../utils.js";
 import { attendanceCounts, computeStats } from "../stats.js";
-import { posBadge, dot, playerName } from "./common.js";
+import { posBadge, dot, playerName, pitchTraits } from "./common.js";
 
 const isSel = (pid) => S.ui.sel === pid;
 
-function pitchLines(futsal) {
+function pitchLines(futsal, grassId) {
   const points = (pairs) => pairs.map(([u, v]) => {
     const { x, y } = pitchPosition(u, v);
     return `${x.toFixed(3)},${y.toFixed(3)}`;
@@ -26,10 +26,10 @@ function pitchLines(futsal) {
     : line([[20, 2], [20, 18], [80, 18], [80, 2]]) + line([[36, 2], [36, 8], [64, 8], [64, 2]]) +
       line([[20, 98], [20, 82], [80, 82], [80, 98]]) + line([[36, 98], [36, 92], [64, 92], [64, 98]]);
   return `<svg class="pitch-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-    <defs><pattern id="pitch-grass" width="100" height="14" patternUnits="userSpaceOnUse" y="12">
+    <defs><pattern id="${grassId}" width="100" height="14" patternUnits="userSpaceOnUse" y="12">
       <rect class="pitch-grass-a" width="100" height="7"/><rect class="pitch-grass-b" y="7" width="100" height="7"/>
     </pattern></defs>
-    <polygon points="${points([[0, 0], [100, 0], [100, 100], [0, 100]])}" fill="url(#pitch-grass)"/>
+    <polygon points="${points([[0, 0], [100, 0], [100, 100], [0, 100]])}" fill="url(#${grassId})"/>
     ${line(PITCH_TOUCHLINE)}${line([[4, 50], [96, 50]])}
     ${line(arc(50, 50, 13, 9, 0, Math.PI * 2))}${areas}
     <ellipse class="pitch-spot" cx="${center.x}" cy="${center.y}" rx=".5" ry=".35"/>
@@ -50,7 +50,10 @@ function badgeValue(st, pid) {
   return { apps: s.apps, goals: s.goals, ap: s.goals + s.ast }[S.ui.badge] || 0;
 }
 
-function pitch(l, T, slots) {
+function pitch(l, teamIndex, overview = false) {
+  const T = l.teams[teamIndex];
+  const slots = currentSlots(teamIndex);
+  const tag = overview ? "span" : "button";
   const sel = S.ui.sel;
   const st = S.ui.badge === "none" ? {} : computeStats().st;
   const slotHtml = slots
@@ -58,17 +61,31 @@ function pitch(l, T, slots) {
       const pid = T.slots[i];
       const p = pid && P(pid);
       const n = p ? badgeValue(st, pid) : 0;
-      return `<button class="slot ${p ? "filled" : ""} ${p && isSel(pid) ? "sel" : ""} ${sel && !p ? "target" : ""}"
-        style="--slot-x:${s.x}%;--slot-y:${s.y}%;--tc:${T.color}" data-act="slot" data-v="${i}" data-drag="${i}" ${s.moved ? "data-moved" : ""}>
-        <span class="cir role-${s.role}">${p ? `<span class="rl">${esc(s.label)}</span>${n ? `<span class="nb">${n}</span>` : ""}` : esc(s.label)}</span>
-        ${p ? `<span class="nm">${playerName(pid)}</span>` : ""}</button>`;
+      return `<${tag} class="slot ${p ? "filled" : ""} ${p && isSel(pid) ? "sel" : ""} ${sel && !p ? "target" : ""}"
+        style="--slot-x:${s.x}%;--slot-y:${s.y}%;--tc:${T.color}" ${i === 0 ? "data-goalkeeper" : ""} ${overview ? "" : `data-act="slot" data-v="${i}" data-drag="${i}"`} ${s.moved ? "data-moved" : ""}>
+        <span class="cir role-${s.role}">${p ? `${pitchTraits(pid)}<span class="rl">${esc(s.label)}</span>${n ? `<span class="nb">${n}</span>` : ""}` : esc(s.label)}</span>
+        ${p ? `<span class="nm">${playerName(pid)}</span>` : ""}</${tag}>`;
     })
     .join("");
   const futsal = l.size <= FUTSAL_MAX;
-  return `<div class="pitch ${futsal ? "futsal" : ""} ${sel && S.canEdit ? "picking" : ""}" id="pitch" data-act="pitch">
-    <span class="tag">${esc(T.name)} · ${l.size}인 ${esc(l.formation)}</span>${pitchLines(futsal)}
+  return `<div class="pitch ${futsal ? "futsal" : ""} ${sel && S.canEdit ? "picking" : ""}" ${overview ? "" : 'id="pitch" data-act="pitch"'}>
+    ${overview ? "" : `<span class="tag">${esc(T.name)} · ${l.size}인 ${esc(l.formation)}</span>`}
+    ${pitchLines(futsal, `pitch-grass-${teamIndex}`)}
     <svg class="pitch-zones" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden><polygon data-position-zone=""/></svg>
     ${slotHtml}</div>`;
+}
+
+function allPitches(l) {
+  const panels = l.teams.map((team, i) => {
+    const bench = team.bench.filter(P);
+    return `<section class="team-formation">
+      <h3>${dot(team.color)}${esc(team.name)}</h3>
+      ${pitch(l, i, true)}
+      <div class="formation-bench"><b>후보 ${bench.length}명</b>${bench.map(playerName).join("")}</div>
+    </section>`;
+  }).join("");
+  return `<div class="all-pitches" tabindex="0" role="region" aria-label="전체 팀 포메이션">${panels}</div>
+    ${l.referee ? `<p class="hint">심판 · ${esc(l.referee)}</p>` : ""}`;
 }
 
 function side(l, T) {
@@ -205,21 +222,22 @@ export function viewLineup() {
   const slots = currentSlots();
   const dis = S.canEdit ? "" : "disabled";
 
+  const all = S.ui.allTeams;
   const tabs = l.teams
     .map((x, i) => {
       const placed = Object.values(x.slots).filter(P).length;
       const total = teamPlayers(x).filter(P).length;
-      return `<button class="${i === t ? "on" : ""}" data-act="team" data-v="${i}" aria-pressed="${i === t}">
+      return `<button class="${!all && i === t ? "on" : ""}" data-act="team" data-v="${i}" aria-pressed="${!all && i === t}">
         <span class="teamtab-title">${dot(x.color)}<span class="team-card-name" title="${esc(x.name)}">${esc(x.name)}</span></span>
         <small>배치 ${placed}/${slots.length} · 총 ${total}명</small></button>`;
     })
     .join("");
   const sizes = Object.keys(FORMATIONS).map(Number);
 
-  return `<div class="layout${S.canEdit ? "" : " lineup-readonly"}">
-  ${S.canEdit ? attendeesCard(l) : ""}
+  return `<div class="layout${all ? " lineup-overview" : ""}${S.canEdit ? "" : " lineup-readonly"}">
+  ${S.canEdit && !all ? attendeesCard(l) : ""}
   <section class="card lineup-pitch" id="lineup-result" aria-label="경기장">
-    <div class="teamtabs">${tabs}</div>
+    <div class="teamtabs">${tabs}<button type="button" data-act="allteams" class="${all ? "on" : ""}" aria-pressed="${!!all}">모두 보기</button></div>
     <div class="lineup-controls">
       <label class="lineup-control"><span>인원</span>
         <select class="in" data-chg="size" ${dis}>${sizes.map((n) => `<option value="${n}" ${n === l.size ? "selected" : ""}>${n} vs ${n}${n === 5 ? " (풋살)" : ""}</option>`).join("")}</select></label>
@@ -227,19 +245,19 @@ export function viewLineup() {
         <select class="in" data-chg="formation" ${dis}>${FORMATIONS[l.size].map((f) => `<option ${f === l.formation ? "selected" : ""}>${f}</option>`).join("")}</select></label>
       <label class="lineup-control"><span>숫자 표시</span>
         <select class="in" data-chg="badge">${BADGES.map(([k, t]) => `<option value="${k}" ${S.ui.badge === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-      <button class="iconbtn lineup-autoplace" data-act="autoplace" aria-label="선호 포지션대로 다시 배치" title="선호 포지션대로 다시 배치" data-edit><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/></svg><span>다시 배치</span></button>
+      <button class="iconbtn lineup-autoplace" data-act="autoplace" ${all ? "hidden" : ""} aria-label="선호 포지션대로 다시 배치" title="선호 포지션대로 다시 배치" data-edit><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/></svg><span>다시 배치</span></button>
     </div>
-    ${S.isAdmin ? `<button type="button" class="btn sm squad-tier-toggle" data-act="toggleSquadTiers" aria-pressed="${S.ui.hideSquadTiers}">${S.ui.hideSquadTiers ? "티어 표시하기" : "티어 숨기기"}</button>` : ""}
-    <div class="pitchwrap">${pitch(l, T, slots)}${side(l, T)}</div>
+    ${S.isAdmin ? `<button type="button" class="btn sm squad-tier-toggle" data-act="toggleSquadTiers" aria-pressed="${S.ui.hideSquadTiers}">${S.ui.hideSquadTiers ? "티어·특성 표시하기" : "티어·특성 숨기기"}</button>` : ""}
+    ${all ? allPitches(l) : `<div class="pitchwrap">${pitch(l, t)}${side(l, T)}</div>`}
     <div class="legend"><span><i style="border-color:var(--fw)"></i>FW</span><span><i style="border-color:var(--mf)"></i>MF</span><span><i style="border-color:var(--df)"></i>DF</span><span><i style="border-color:var(--gk)"></i>GK</span></div>
-    <p class="hint" data-edit>선수를 <b>끌면 초록색으로 표시되는 구역</b>이 새 포지션이에요. 그 자리에 선수가 있으면 서로 바뀌어요. 골키퍼 자리는 고정이고, 선수를 선택한 뒤 GK 자리를 눌러 교체할 수 있어요.</p>
+    <p class="hint" data-edit ${all ? "hidden" : ""}>선수를 <b>끌면 초록색으로 표시되는 구역</b>이 새 포지션이에요. 그 자리에 선수가 있으면 서로 바뀌어요. 골키퍼 자리는 고정이고, 선수를 선택한 뒤 GK 자리를 눌러 교체할 수 있어요.</p>
     <div style="display:grid;gap:8px;margin-top:12px">
       <div class="grid2"><button class="btn" data-act="img">🖼️ 스쿼드 이미지 저장</button><button class="btn" data-act="copytext">📋 명단 텍스트 복사</button></div>
       <button class="btn block" data-act="laundry">🧺 빨래 당번 뽑기 (룰렛 · 사다리)</button>
       <button class="btn pri block" data-act="startmatch" data-edit>⚽ 이 라인업으로 경기 기록 시작</button>
     </div>
   </section>
-  <aside class="lineup-lists">${poolCard(l)}${teamsCard(l, t)}</aside>
+  ${all ? "" : `<aside class="lineup-lists">${poolCard(l)}${teamsCard(l, t)}</aside>`}
   </div>`;
 }
 

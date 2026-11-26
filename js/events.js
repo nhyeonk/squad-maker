@@ -49,8 +49,18 @@ const actions = {
 
   /* ----- 라인업: 선택 & 이동 ----- */
   team(v) {
+    const wasOverview = S.ui.allTeams;
+    S.ui.allTeams = false;
     S.ui.team = +v;
     render();
+    if (wasOverview) $("#lineup-result")?.scrollIntoView({ block: "start" });
+  },
+  allteams() {
+    if (S.ui.allTeams) return;
+    S.ui.sel = null;
+    S.ui.allTeams = true;
+    render();
+    $("#lineup-result")?.scrollIntoView({ block: "start" });
   },
   pl(v) {
     // 선수 칩/후보 누르기: 선택 → 다른 선수 누르면 맞교환
@@ -242,7 +252,7 @@ const actions = {
     commitLineup();
     toast(`${added}명 추가했어요`);
   },
-  img: () => M.openImage(),
+  img: () => M.openImage(S.ui.allTeams ? "all" : undefined),
   imgmode: (v) => M.openImage(v),
   imgsave: () => saveCanvasImage(S.ui.imgCanvas, S.ui.imgMode),
   imgcopy: () => copyCanvasImage(S.ui.imgCanvas),
@@ -617,6 +627,13 @@ const forms = {
 
 /* ----- 값 변경 (select, input) ----- */
 const changes = {
+  async ptrait(el) {
+    if (!S.canEdit || !S.user?.emailVerified) return;
+    const value = el.value === "" ? null : Number(el.value);
+    el.disabled = true;
+    await api.putPlayerTrait(el.dataset.v, Number(el.dataset.slot), value);
+    render();
+  },
   async ptier(el) {
     if (!S.isAdmin) return;
     const pid = el.dataset.v;

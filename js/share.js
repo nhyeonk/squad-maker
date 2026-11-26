@@ -4,6 +4,7 @@ import { api } from "./store.js";
 import { currentSlots, teamPlayers, poolList } from "./lineup.js";
 import { POS_COLOR } from "./formations.js";
 import { findByName, playerTier, showSquadTiers, validTier } from "./players.js";
+import { traitSlots } from "./traits.js";
 import { clone, download, fmtDate, todayStr, toast } from "./utils.js";
 
 /* ---------- 카톡용 명단 텍스트 ---------- */
@@ -330,6 +331,9 @@ export async function mergeData(d) {
     const tier = validTier(p.tier);
     const id = idMap[p.id];
     if (tier && !playerTier(P(id)) && !await api.putPlayerTier(id, tier)) throw new Error("티어 저장 실패");
+    for (const [slot, value] of traitSlots(p.publicTraits).entries()) {
+      if (value && !await api.putPlayerTrait(id, slot, value, true)) throw new Error("특성 저장 실패");
+    }
   }
   const r = (id) => (id ? idMap[id] || id : id);
   for (const m of Object.values(d.matches || {})) {

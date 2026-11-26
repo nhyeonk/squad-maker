@@ -2,6 +2,7 @@
 import { FIREBASE_CONFIG, GROUP_ID, FIREBASE_SDK_VERSION, STORAGE_KEY, CONFIG_KEY, ADMIN_EMAIL_HASHES } from "./config.js";
 import { S, hooks, normalizeLineup, bumpData } from "./state.js";
 import { validTier } from "./players.js";
+import { TRAITS, traitSlots } from "./traits.js";
 import { toast } from "./utils.js";
 
 let FB = null; // { db, fs, au, auth, gid }
@@ -19,7 +20,7 @@ export function loadLocal() {
     return { players: {}, matches: {}, lineup: null };
   }
 }
-function publicProfile({ tier, skill, ...profile }) {
+function publicProfile({ tier, skill, traits, ...profile }) {
   return profile;
 }
 
@@ -56,8 +57,10 @@ export const api = {
   putPlayer(p) {
     const profile = publicProfile(p);
     bumpData();
-    S.players[p.id] = profile;
-    if (FB) return remote(() => FB.fs.setDoc(ref("playerProfiles", p.id), plain(profile)));
+    // 일반 프로필 수정은 별도로 저장되는 특성 슬롯을 덮어쓰지 않아요.
+    const { publicTraits, ...fields } = profile;
+    S.players[p.id] = { ...S.players[p.id], ...fields };
+    if (FB) return remote(() => FB.fs.setDoc(ref("playerProfiles", p.id), plain(fields), { merge: true }));
     return saveLocal();
   },
   async putPlayerTier(id, tier) {
@@ -69,6 +72,21 @@ export const api = {
     const saved = await remote(() => tier ? FB.fs.setDoc(doc, { tier }) : FB.fs.deleteDoc(doc));
     if (!saved && S.tiers === tiers && tiers[id] === tier) tiers[id] = previous;
     return saved;
+  },
+  async putPlayerTrait(id, slot, value, onlyIfEmpty = false) {
+    if (!FB || !S.canEdit || !S.user?.emailVerified || !S.players[id] || ![0, 1].includes(slot)
+      || (value !== null && !TRAITS.has(value))) return false;
+    const doc = ref("playerProfiles", id);
+    return remote(() => FB.fs.runTransaction(FB.db, async (tx) => {
+      const current = await tx.get(doc);
+      if (!current.exists()) throw new Error("선수를 찾을 수 없어요");
+      const slots = traitSlots(current.data().publicTraits);
+      if (onlyIfEmpty && (slots[slot] || slots[1 - slot] === value)) return;
+      if (value !== null && slots[1 - slot] === value) throw new Error("다른 칸에 같은 특성이 있어요");
+      if (slots[slot] === value) return;
+      slots[slot] = value;
+      tx.update(doc, { publicTraits: slots.some(Boolean) ? slots : FB.fs.deleteField() });
+    }));
   },
   async delPlayer(id) {
     if (!S.isAdmin || !FB) return false;
